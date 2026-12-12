@@ -1,0 +1,33 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Xcode Project
+        run: |
+          PROJECT=$(find . -maxdepth 3 \( -name "*.xcworkspace" -o -name "*.xcodeproj" \) | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "هیچ فایلێکی Xcode نەدۆزرایەوە"
+            exit 1
+          fi
+          SCHEME=$(xcodebuild -list -project "$PROJECT" 2>/dev/null | awk '/Schemes:/,0' | sed -n '2p' | xargs)
+          if [ -z "$SCHEME" ]; then
+            SCHEME=$(xcodebuild -list -workspace "$PROJECT" 2>/dev/null | awk '/Schemes:/,0' | sed -n '2p' | xargs)
+          fi
+          xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" -configuration Release -archivePath build.xcarchive CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload
+          cp -r build.xcarchive/Products/Applications/*.app Payload/
+          zip -r PES13Recomp.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PES13Recomp-IPA
+          path: PES13Recomp.ipa
